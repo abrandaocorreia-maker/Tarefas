@@ -1,4 +1,4 @@
-const CACHE_NAME = 'timeline-task-v1';
+const CACHE_NAME = 'timeline-task-v2';
 const ASSETS = [
   './',
   './index.html',

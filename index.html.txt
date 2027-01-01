@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Timeline Task</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --surface: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #111827;
+      --accent: #2563eb;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --warning: #d97706;
+      --purple: #7c3aed;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 88px;
+    }
+    .container { max-width: 600px; margin: 0 auto; padding: 14px; }
+
+    /* Topo e Abas */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    header h1 { font-size: 20px; margin: 0; font-weight: 700; }
+    header span { font-size: 12px; color: var(--muted); }
+    .header-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #e5e7eb;
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 13px;
+      padding: 8px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+
+    /* Resumo */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .summary-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+    }
+    .summary-card .num { font-size: 18px; font-weight: 700; display: block; }
+    .summary-card .lbl { font-size: 11px; color: var(--muted); }
+
+    /* Filtros */
+    .filters {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .filters::-webkit-scrollbar { display: none; }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .chip.spinning { opacity: 0.7; }
+
+    /* Timeline */
+    .day-group { margin-bottom: 16px; }
+    .day-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin: 8px 0 8px 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .timeline-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 8px;
+      border-left: 4px solid var(--accent);
+    }
+    .timeline-item.nota { border-left-color: #8b5cf6; background: #faf5ff; }
+    .timeline-item.concluida { opacity: 0.65; }
+    .timeline-item.concluida .item-title { text-decoration: line-through; }
+
+    .item-top {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .check-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid var(--muted);
+      background: transparent;
+      flex-shrink: 0;
+      margin-top: 2px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: #fff;
+    }
+    .check-btn.done { background: var(--success); border-color: var(--success); }
+
+    .item-body { flex: 1; min-width: 0; cursor: pointer; }
+    .item-title { font-size: 14px; font-weight: 600; margin: 0 0 4px 0; }
+    .item-desc { font-size: 12px; color: var(--muted); margin: 0 0 6px 0; }
+    .item-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--muted);
+      align-items: center;
+    }
+    .badge {
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 10px;
+    }
+    .prio-alta { background: #fee2e2; color: var(--danger); }
+    .prio-media { background: #fef3c7; color: var(--warning); }
+    .prio-baixa { background: #dcfce7; color: var(--success); }
+
+    /* Subitens do Checklist na Timeline */
+    .sublist {
+      margin: 10px 0 0 32px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .subitem {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .subitem input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--success);
+      margin: 0;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .subitem.done span {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    /* Livros / Leitura */
+    .book-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px;
+      margin-bottom: 10px;
+      border-left: 4px solid var(--purple);
+    }
+    .book-card.concluido { border-left-color: var(--success); opacity: 0.8; }
+    .book-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .book-title { font-size: 15px; font-weight: 700; margin: 0 0 2px; }
+    .book-author { font-size: 12px; color: var(--muted); margin: 0; }
+    .book-pct {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #ede9fe;
+      color: var(--purple);
+      white-space: nowrap;
+    }
+    .book-card.concluido .book-pct { background: #dcfce7; color: var(--success); }
+
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: #e5e7eb;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0 6px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--purple);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .book-card.concluido .progress-fill { background: var(--success); }
+
+    .book-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .book-pages { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .quick-btns { display: flex; gap: 6px; }
+    .q-btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .q-btn.accent { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 36px 16px;
+      background: var(--surface);
+      border-radius: 12px;
+      border: 1px dashed var(--border);
+    }
+
+    /* Botao Flutuante */
+    .fab {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      font-size: 26px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.2);
+      cursor: pointer;
+      z-index: 50;
+    }
+
+    /* Modais Customizados */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.5);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      width: 100%;
+      max-width: 600px;
+      border-radius: 18px 18px 0 0;
+      padding: 18px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal h2 { margin: 0 0 12px 0; font-size: 17px; }
+    label { display: block; font-size: 12px; font-weight: 600; margin: 10px 0 4px; color: var(--muted); }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .btn {
+      flex: 1;
+      padding: 11px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-ghost { background: var(--bg); color: var(--text); }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+
+    .toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      display: none;
+      z-index: 200;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1 id="pageTitle">Timeline</h1>
+        <span id="dataHojeLabel"></span>
+      </div>
+      <div class="header-actions">
+        <button class="chip" id="btnAtualizar" onclick="atualizarDados()" title="Atualizar dados">↻ Atualizar</button>
+        <button class="chip" id="headerActionBtn" onclick="abrirModalProjeto()">+ Projeto</button>
+      </div>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabTimeline" onclick="mudarAba('timeline')">Timeline</button>
+      <button class="tab-btn" id="tabLeitura" onclick="mudarAba('leitura')">Leitura</button>
+    </div>
+
+    <!-- ABA TIMELINE -->
+    <div id="viewTimeline">
+      <div class="summary-grid">
+        <div class="summary-card">
+          <span class="num" id="statHoje">0</span>
+          <span class="lbl">Hoje</span>
+        </div>
+        <div class="summary-card">
+          <span class="num" id="statPendentes">0</span>
+          <span class="lbl">Pendentes</span>
+        </div>
+        <div class="summary-card">
+          <span class="num" id="statConcluidas">0</span>
+          <span class="lbl">Concluídas</span>
+        </div>
+      </div>
+
+      <div class="filters" id="filtroProjetos"></div>
+      <div id="timelineContainer"><div class="empty">Carregando timeline...</div></div>
+    </div>
+
+    <!-- ABA LEITURA -->
+    <div id="viewLeitura" style="display:none;">
+      <div class="summary-grid">
+        <div class="summary-card">
+          <span class="num" id="statLivrosLendo">0</span>
+          <span class="lbl">Lendo</span>
+        </div>
+        <div class="summary-card">
+          <span class="num" id="statLivrosConcluidos">0</span>
+          <span class="lbl">Concluídos</span>
+        </div>
+        <div class="summary-card">
+          <span class="num" id="statPaginasLidas">0</span>
+          <span class="lbl">Páginas lidas</span>
+        </div>
+      </div>
+
+      <div class="filters">
+        <button class="chip active" id="filtroLivTodos" onclick="setFiltroLivro('todos')">Todos</button>
+        <button class="chip" id="filtroLivLendo" onclick="setFiltroLivro('lendo')">Lendo</button>
+        <button class="chip" id="filtroLivConcluido" onclick="setFiltroLivro('concluido')">Concluídos</button>
+      </div>
+
+      <div id="livrosContainer"><div class="empty">Nenhum livro cadastrado ainda. Toque em + para adicionar.</div></div>
+    </div>
+  </div>
+
+  <button class="fab" onclick="acaoFab()" aria-label="Adicionar">+</button>
+
+  <!-- Modal Tarefa / Nota -->
+  <div class="modal-backdrop" id="modalTarefa">
+    <div class="modal">
+      <h2 id="modalTarefaTitulo">Novo Item</h2>
+      <input type="hidden" id="t_id">
+
+      <div class="row-2">
+        <div>
+          <label>Tipo</label>
+          <select id="t_tipo" onchange="toggleCamposTipo()">
+            <option value="tarefa">Tarefa</option>
+            <option value="nota">Nota rápida</option>
+          </select>
+        </div>
+        <div>
+          <label>Projeto</label>
+          <select id="t_projeto"></select>
+        </div>
+      </div>
+
+      <label>Título</label>
+      <input type="text" id="t_titulo" placeholder="Ex.: Revisar orçamento ou ideia...">
+
+      <label>Descrição / Anotação</label>
+      <textarea id="t_desc" rows="2" placeholder="Detalhes opcionais..."></textarea>
+
+      <div class="row-2">
+        <div>
+          <label>Data</label>
+          <input type="date" id="t_data">
+        </div>
+        <div>
+          <label>Hora</label>
+          <input type="time" id="t_hora">
+        </div>
+      </div>
+
+      <div id="blocoTarefaExtra">
+        <label>Prioridade</label>
+        <select id="t_prioridade">
+          <option value="baixa">Baixa</option>
+          <option value="media" selected>Média</option>
+          <option value="alta">Alta</option>
+        </select>
+
+        <label>Checklist (1 subitem por linha)</label>
+        <textarea id="t_checklist" rows="3" placeholder="Ex.:&#10;Comprar material&#10;Confirmar horário"></textarea>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-danger" id="btnExcluirItem" style="display:none; flex:0.5;" onclick="pedirConfirmacaoExcluir('tarefa')">Excluir</button>
+        <button class="btn btn-ghost" onclick="fecharModal('modalTarefa')">Cancelar</button>
+        <button class="btn btn-primary" onclick="salvarItem()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Projeto -->
+  <div class="modal-backdrop" id="modalProjeto">
+    <div class="modal">
+      <h2>Novo Projeto</h2>
+      <label>Nome do Projeto</label>
+      <input type="text" id="p_nome" placeholder="Ex.: Estudos, Projetos...">
+      <label>Cor</label>
+      <input type="color" id="p_cor" value="#2563eb" style="height:42px; padding:4px;">
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="fecharModal('modalProjeto')">Cancelar</button>
+        <button class="btn btn-primary" onclick="criarProjeto()">Criar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Livro -->
+  <div class="modal-backdrop" id="modalLivro">
+    <div class="modal">
+      <h2 id="modalLivroTitulo">Novo Livro</h2>
+      <input type="hidden" id="l_id">
+
+      <label>Título do Livro</label>
+      <input type="text" id="l_titulo" placeholder="Ex.: Desmarketize-se">
+
+      <label>Autor</label>
+      <input type="text" id="l_autor" placeholder="Ex.: João Branco">
+
+      <div class="row-2">
+        <div>
+          <label>Total de páginas</label>
+          <input type="number" id="l_total" min="1" placeholder="Ex.: 240">
+        </div>
+        <div>
+          <label>Página atual</label>
+          <input type="number" id="l_atual" min="0" value="0">
+        </div>
+      </div>
+
+      <label>Notas / Anotações</label>
+      <textarea id="l_notas" rows="2" placeholder="Opcional: capítulo atual ou resumo..."></textarea>
+
+      <div class="modal-actions">
+        <button class="btn btn-danger" id="btnExcluirLivro" style="display:none; flex:0.5;" onclick="pedirConfirmacaoExcluir('livro')">Excluir</button>
+        <button class="btn btn-ghost" onclick="fecharModal('modalLivro')">Cancelar</button>
+        <button class="btn btn-primary" onclick="salvarLivroForm()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Confirmação -->
+  <div class="modal-backdrop" id="modalConfirm">
+    <div class="modal">
+      <h2>Confirmar exclusão</h2>
+      <p id="confirmText" style="font-size:14px; color:var(--muted); margin:0 0 12px;">Deseja remover este item?</p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="fecharModal('modalConfirm')">Cancelar</button>
+        <button class="btn btn-danger" onclick="confirmarExclusao()">Excluir</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let state = {
+      aba: 'timeline',
+      projetos: [],
+      tarefas: [],
+      livros: [],
+      filtroProjeto: 'todos',
+      filtroLivro: 'todos',
+      excluirTipo: null,
+      idExcluir: null
+    };
+    const hojeStr = new Date().toISOString().split('T')[0];
+
+    document.getElementById('dataHojeLabel').textContent = new Date().toLocaleDateString('pt-BR', {
+      weekday: 'long', day: '2-digit', month: 'long'
+    });
+
+    function carregar(mostrarAviso) {
+      const btn = document.getElementById('btnAtualizar');
+      if (btn) {
+        btn.classList.add('spinning');
+        btn.textContent = '↻...';
+      }
+      google.script.run.withSuccessHandler(res => {
+        state.projetos = res.projetos || [];
+        state.tarefas = res.tarefas || [];
+        state.livros = res.livros || [];
+        render();
+        if (btn) {
+          btn.classList.remove('spinning');
+          btn.textContent = '↻ Atualizar';
+        }
+        if (mostrarAviso) showToast('Dados atualizados!');
+      }).withFailureHandler(() => {
+        if (btn) {
+          btn.classList.remove('spinning');
+          btn.textContent = '↻ Atualizar';
+        }
+        showToast('Erro ao atualizar.');
+      }).getDadosIniciais();
+    }
+
+    function atualizarDados() {
+      carregar(true);
+    }
+
+    function mudarAba(aba) {
+      state.aba = aba;
+      document.getElementById('tabTimeline').classList.toggle('active', aba === 'timeline');
+      document.getElementById('tabLeitura').classList.toggle('active', aba === 'leitura');
+      document.getElementById('viewTimeline').style.display = aba === 'timeline' ? 'block' : 'none';
+      document.getElementById('viewLeitura').style.display = aba === 'leitura' ? 'block' : 'none';
+      document.getElementById('pageTitle').textContent = aba === 'timeline' ? 'Timeline' : 'Leitura';
+      document.getElementById('headerActionBtn').style.display = aba === 'timeline' ? 'inline-block' : 'none';
+      render();
+    }
+
+    function acaoFab() {
+      if (state.aba === 'timeline') abrirModalTarefa();
+      else abrirModalLivro();
+    }
+
+    function render() {
+      if (state.aba === 'timeline') renderTimeline();
+      else renderLivros();
+    }
+
+    /* ==================== TIMELINE ==================== */
+
+    function renderTimeline() {
+      const hojeCount = state.tarefas.filter(t => t.data === hojeStr && t.status !== 'concluida').length;
+      const pendCount = state.tarefas.filter(t => t.status !== 'concluida' && t.tipo !== 'nota').length;
+      const concCount = state.tarefas.filter(t => t.status === 'concluida').length;
+      document.getElementById('statHoje').textContent = hojeCount;
+      document.getElementById('statPendentes').textContent = pendCount;
+      document.getElementById('statConcluidas').textContent = concCount;
+
+      const filtrosEl = document.getElementById('filtroProjetos');
+      filtrosEl.innerHTML = `<button class="chip ${state.filtroProjeto === 'todos' ? 'active' : ''}" onclick="setFiltro('todos')">Todos</button>` +
+        state.projetos.map(p =>
+          `<button class="chip ${state.filtroProjeto === p.id ? 'active' : ''}" onclick="setFiltro('${p.id}')">${escapeHtml(p.nome)}</button>`
+        ).join('');
+
+      let lista = state.tarefas.filter(t => state.filtroProjeto === 'todos' || t.projeto_id === state.filtroProjeto);
+      lista.sort((a, b) => (a.data || '9999-99-99').localeCompare(b.data || '9999-99-99') || (a.hora || '99:99').localeCompare(b.hora || '99:99'));
+
+      const container = document.getElementById('timelineContainer');
+      if (!lista.length) {
+        container.innerHTML = '<div class="empty">Nenhum item por aqui ainda. Toque em + para adicionar.</div>';
+        return;
+      }
+
+      const grupos = {};
+      lista.forEach(item => {
+        const chave = item.data || 'Sem data';
+        if (!grupos[chave]) grupos[chave] = [];
+        grupos[chave].push(item);
+      });
+
+      container.innerHTML = Object.keys(grupos).map(dataKey => {
+        const label = dataKey === hojeStr ? 'Hoje' : (dataKey === 'Sem data' ? 'Sem data' : dataKey.split('-').reverse().join('/'));
+        const itensHtml = grupos[dataKey].map(t => {
+          const proj = state.projetos.find(p => p.id === t.projeto_id);
+          const isNota = t.tipo === 'nota';
+          const done = t.status === 'concluida';
+          const checklist = Array.isArray(t.checklist) ? t.checklist : [];
+          const chkFeitos = checklist.filter(c => c.ok).length;
+
+          const sublistHtml = (!isNota && checklist.length) ? `
+            <div class="sublist">
+              ${checklist.map((c, idx) => `
+                <label class="subitem ${c.ok ? 'done' : ''}" onclick="event.stopPropagation()">
+                  <input type="checkbox" ${c.ok ? 'checked' : ''} onchange="toggleSubitem('${t.id}', ${idx}, this.checked)">
+                  <span>${escapeHtml(c.texto)}</span>
+                </label>
+              `).join('')}
+            </div>
+          ` : '';
+
+          return `
+            <div class="timeline-item ${isNota ? 'nota' : ''} ${done ? 'concluida' : ''}" style="${proj && !isNota ? 'border-left-color:' + proj.cor : ''}">
+              <div class="item-top">
+                ${isNota
+                  ? `<div style="font-size:16px; margin-top:2px;">📝</div>`
+                  : `<button class="check-btn ${done ? 'done' : ''}" onclick="toggleConcluir('${t.id}', '${done ? 'pendente' : 'concluida'}')">${done ? '✓' : ''}</button>`
+                }
+                <div class="item-body" onclick="abrirModalTarefa('${t.id}')">
+                  <div class="item-title">${escapeHtml(t.titulo)}</div>
+                  ${t.descricao ? `<div class="item-desc">${escapeHtml(t.descricao)}</div>` : ''}
+                  <div class="item-meta">
+                    ${t.hora ? `<span>🕒 ${t.hora}</span>` : ''}
+                    ${proj ? `<span>• ${escapeHtml(proj.nome)}</span>` : ''}
+                    ${!isNota ? `<span class="badge prio-${t.prioridade || 'media'}">${(t.prioridade || 'media').toUpperCase()}</span>` : ''}
+                    ${checklist.length ? `<span>☑ ${chkFeitos}/${checklist.length}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+              ${sublistHtml}
+            </div>
+          `;
+        }).join('');
+        return `<div class="day-group"><div class="day-title"><span>${label}</span><span>${grupos[dataKey].length}</span></div>${itensHtml}</div>`;
+      }).join('');
+    }
+
+    function setFiltro(id) { state.filtroProjeto = id; renderTimeline(); }
+
+    function toggleSubitem(tarefaId, idx, checked) {
+      const t = state.tarefas.find(x => x.id === tarefaId);
+      if (t && t.checklist && t.checklist[idx]) {
+        t.checklist[idx].ok = checked;
+        renderTimeline();
+      }
+      google.script.run.withFailureHandler(() => {
+        showToast('Erro ao atualizar subitem.');
+        carregar(false);
+      }).alternarSubitemChecklist(tarefaId, idx, checked);
+    }
+
+    function toggleCamposTipo() {
+      const tipo = document.getElementById('t_tipo').value;
+      document.getElementById('blocoTarefaExtra').style.display = tipo === 'nota' ? 'none' : 'block';
+    }
+
+    function abrirModalTarefa(id) {
+      const selProj = document.getElementById('t_projeto');
+      selProj.innerHTML = `<option value="">Sem projeto</option>` + state.projetos.map(p => `<option value="${p.id}">${escapeHtml(p.nome)}</option>`).join('');
+
+      if (id) {
+        const t = state.tarefas.find(x => x.id === id);
+        document.getElementById('modalTarefaTitulo').textContent = 'Editar Item';
+        document.getElementById('t_id').value = t.id;
+        document.getElementById('t_tipo').value = t.tipo || 'tarefa';
+        document.getElementById('t_projeto').value = t.projeto_id || '';
+        document.getElementById('t_titulo').value = t.titulo;
+        document.getElementById('t_desc').value = t.descricao || '';
+        document.getElementById('t_data').value = t.data || '';
+        document.getElementById('t_hora').value = t.hora || '';
+        document.getElementById('t_prioridade').value = t.prioridade || 'media';
+        document.getElementById('t_checklist').value = (t.checklist || []).map(c => c.texto).join('
+');
+        document.getElementById('btnExcluirItem').style.display = 'block';
+      } else {
+        document.getElementById('modalTarefaTitulo').textContent = 'Novo Item';
+        document.getElementById('t_id').value = '';
+        document.getElementById('t_tipo').value = 'tarefa';
+        document.getElementById('t_projeto').value = state.filtroProjeto !== 'todos' ? state.filtroProjeto : '';
+        document.getElementById('t_titulo').value = '';
+        document.getElementById('t_desc').value = '';
+        document.getElementById('t_data').value = hojeStr;
+        document.getElementById('t_hora').value = '';
+        document.getElementById('t_prioridade').value = 'media';
+        document.getElementById('t_checklist').value = '';
+        document.getElementById('btnExcluirItem').style.display = 'none';
+      }
+      toggleCamposTipo();
+      document.getElementById('modalTarefa').classList.add('open');
+    }
+
+    function salvarItem() {
+      const titulo = document.getElementById('t_titulo').value.trim();
+      if (!titulo) return showToast('Digite um título.');
+      const id = document.getElementById('t_id').value || null;
+      const chkLines = document.getElementById('t_checklist').value.split('
+').map(l => l.trim()).filter(Boolean);
+
+      let statusAntigo = {};
+      if (id) {
+        const atual = state.tarefas.find(x => x.id === id);
+        if (atual && Array.isArray(atual.checklist)) {
+          atual.checklist.forEach(c => { statusAntigo[c.texto] = Boolean(c.ok); });
+        }
+      }
+
+      const item = {
+        id,
+        tipo: document.getElementById('t_tipo').value,
+        projeto_id: document.getElementById('t_projeto').value,
+        titulo,
+        descricao: document.getElementById('t_desc').value.trim(),
+        data: document.getElementById('t_data').value,
+        hora: document.getElementById('t_hora').value,
+        prioridade: document.getElementById('t_prioridade').value,
+        checklist: chkLines.map(texto => ({ texto, ok: Boolean(statusAntigo[texto]) }))
+      };
+
+      fecharModal('modalTarefa');
+      google.script.run.withSuccessHandler(() => {
+        showToast('Salvo!');
+        carregar(false);
+      }).salvarTarefa(item);
+    }
+
+    function toggleConcluir(id, status) {
+      google.script.run.withSuccessHandler(() => carregar(false)).alternarStatusTarefa(id, status);
+    }
+
+    function abrirModalProjeto() {
+      document.getElementById('p_nome').value = '';
+      document.getElementById('modalProjeto').classList.add('open');
+    }
+
+    function criarProjeto() {
+      const nome = document.getElementById('p_nome').value.trim();
+      if (!nome) return showToast('Informe o nome do projeto.');
+      const cor = document.getElementById('p_cor').value;
+      fecharModal('modalProjeto');
+      google.script.run.withSuccessHandler(() => {
+        showToast('Projeto criado!');
+        carregar(false);
+      }).salvarProjeto({ nome, cor });
+    }
+
+    /* ==================== LEITURA DE LIVROS ==================== */
+
+    function setFiltroLivro(filtro) {
+      state.filtroLivro = filtro;
+      document.getElementById('filtroLivTodos').classList.toggle('active', filtro === 'todos');
+      document.getElementById('filtroLivLendo').classList.toggle('active', filtro === 'lendo');
+      document.getElementById('filtroLivConcluido').classList.toggle('active', filtro === 'concluido');
+      renderLivros();
+    }
+
+    function renderLivros() {
+      const lendoCount = state.livros.filter(l => l.status !== 'concluido').length;
+      const concluidosCount = state.livros.filter(l => l.status === 'concluido').length;
+      const totalPaginasLidas = state.livros.reduce((acc, l) => acc + (parseInt(l.pagina_atual, 10) || 0), 0);
+
+      document.getElementById('statLivrosLendo').textContent = lendoCount;
+      document.getElementById('statLivrosConcluidos').textContent = concluidosCount;
+      document.getElementById('statPaginasLidas').textContent = totalPaginasLidas;
+
+      const lista = state.livros.filter(l => state.filtroLivro === 'todos' || l.status === state.filtroLivro);
+      const container = document.getElementById('livrosContainer');
+
+      if (!lista.length) {
+        container.innerHTML = '<div class="empty">Nenhum livro por aqui ainda. Toque em + para adicionar.</div>';
+        return;
+      }
+
+      container.innerHTML = lista.map(l => {
+        const total = Math.max(1, parseInt(l.total_paginas, 10) || 1);
+        const atual = Math.min(total, Math.max(0, parseInt(l.pagina_atual, 10) || 0));
+        const pct = Math.round((atual / total) * 100);
+        const done = l.status === 'concluido' || atual >= total;
+
+        return `
+          <div class="book-card ${done ? 'concluido' : ''}">
+            <div class="book-header" onclick="abrirModalLivro('${l.id}')">
+              <div>
+                <div class="book-title">${escapeHtml(l.titulo)}</div>
+                ${l.autor ? `<div class="book-author">${escapeHtml(l.autor)}</div>` : ''}
+              </div>
+              <span class="book-pct">${done ? 'Concluído' : pct + '%'}</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+            <div class="book-footer">
+              <span class="book-pages">Pág. ${atual} de ${total}</span>
+              ${!done ? `
+                <div class="quick-btns">
+                  <button class="q-btn" onclick="somarPaginas('${l.id}', 1)">+1</button>
+                  <button class="q-btn" onclick="somarPaginas('${l.id}', 5)">+5</button>
+                  <button class="q-btn accent" onclick="somarPaginas('${l.id}', 10)">+10</button>
+                </div>
+              ` : `<span style="font-size:12px; color:var(--success); font-weight:700;">Finalizado ✓</span>`}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function somarPaginas(id, qtd) {
+      const l = state.livros.find(x => x.id === id);
+      if (!l) return;
+      const total = Math.max(1, parseInt(l.total_paginas, 10) || 1);
+      const nova = Math.min(total, (parseInt(l.pagina_atual, 10) || 0) + qtd);
+      l.pagina_atual = nova;
+      l.status = nova >= total ? 'concluido' : 'lendo';
+      renderLivros();
+
+      google.script.run.withSuccessHandler(res => {
+        if (res && res.status === 'concluido') showToast('Parabéns! Livro concluído.');
+      }).withFailureHandler(() => {
+        showToast('Erro ao salvar progresso.');
+        carregar(false);
+      }).atualizarProgressoLivro(id, nova);
+    }
+
+    function abrirModalLivro(id) {
+      if (id) {
+        const l = state.livros.find(x => x.id === id);
+        document.getElementById('modalLivroTitulo').textContent = 'Editar Livro';
+        document.getElementById('l_id').value = l.id;
+        document.getElementById('l_titulo').value = l.titulo || '';
+        document.getElementById('l_autor').value = l.autor || '';
+        document.getElementById('l_total').value = l.total_paginas || '';
+        document.getElementById('l_atual').value = l.pagina_atual || 0;
+        document.getElementById('l_notas').value = l.notas || '';
+        document.getElementById('btnExcluirLivro').style.display = 'block';
+      } else {
+        document.getElementById('modalLivroTitulo').textContent = 'Novo Livro';
+        document.getElementById('l_id').value = '';
+        document.getElementById('l_titulo').value = '';
+        document.getElementById('l_autor').value = '';
+        document.getElementById('l_total').value = '';
+        document.getElementById('l_atual').value = 0;
+        document.getElementById('l_notas').value = '';
+        document.getElementById('btnExcluirLivro').style.display = 'none';
+      }
+      document.getElementById('modalLivro').classList.add('open');
+    }
+
+    function salvarLivroForm() {
+      const titulo = document.getElementById('l_titulo').value.trim();
+      const total = parseInt(document.getElementById('l_total').value, 10);
+      if (!titulo) return showToast('Digite o título do livro.');
+      if (!total || total < 1) return showToast('Informe o total de páginas.');
+
+      const livro = {
+        id: document.getElementById('l_id').value || null,
+        titulo,
+        autor: document.getElementById('l_autor').value.trim(),
+        total_paginas: total,
+        pagina_atual: parseInt(document.getElementById('l_atual').value, 10) || 0,
+        notas: document.getElementById('l_notas').value.trim()
+      };
+
+      fecharModal('modalLivro');
+      google.script.run.withSuccessHandler(() => {
+        showToast('Livro salvo!');
+        carregar(false);
+      }).salvarLivro(livro);
+    }
+
+    /* ==================== EXCLUSÃO & UTILITÁRIOS ==================== */
+
+    function pedirConfirmacaoExcluir(tipo) {
+      state.excluirTipo = tipo;
+      if (tipo === 'tarefa') {
+        state.idExcluir = document.getElementById('t_id').value;
+        document.getElementById('confirmText').textContent = 'Deseja remover este item da timeline?';
+        fecharModal('modalTarefa');
+      } else {
+        state.idExcluir = document.getElementById('l_id').value;
+        document.getElementById('confirmText').textContent = 'Deseja remover este livro da lista?';
+        fecharModal('modalLivro');
+      }
+      document.getElementById('modalConfirm').classList.add('open');
+    }
+
+    function confirmarExclusao() {
+      const id = state.idExcluir;
+      const tipo = state.excluirTipo;
+      fecharModal('modalConfirm');
+      const fn = tipo === 'livro' ? 'excluirLivro' : 'excluirTarefa';
+      google.script.run.withSuccessHandler(() => {
+        showToast('Removido.');
+        carregar(false);
+      })[fn](id);
+    }
+
+    function fecharModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(() => el.style.display = 'none', 2200);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    carregar(false);
+  </script>
+</body>
+</html>
